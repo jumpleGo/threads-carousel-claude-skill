@@ -356,8 +356,70 @@ The `presentation` purpose overrides titles to 72px / 700 / sentence case and bo
 | Highlight word too long | Keep highlight to 1–2 words, not whole phrase |
 | Badge has too many characters | Max 2–4 characters (`01`, `TIP`, `NEW`) |
 
+## Remotion video rendering (hook slide → MP4)
+
+The template includes a Remotion composition that renders the **hook slide** as an animated MP4 — useful as a video cover for Threads, Instagram Reels, or TikTok.
+
+### How it works
+
+| File | Purpose |
+|---|---|
+| `src/remotion/HookVideo.tsx` | Remotion composition — animated hook slide (fade-in + spring) |
+| `src/remotion/Root.tsx` | Registers `Hook-<formatId>` compositions for all 6 format presets |
+| `src/remotion/index.ts` | Entry point referenced by `remotion.config.ts` |
+| `remotion.config.ts` | Entry point + optional Chrome path via `REMOTION_CHROME_EXECUTABLE` |
+| `scripts/render-hook.ts` | Programmatic renderer (used by the API route; also runnable as CLI) |
+| `src/app/api/render-video/route.ts` | Next.js POST route — accepts JSON props, returns `video/mp4` |
+
+### Rendering from the browser (via API)
+
+While `bun dev` is running, POST to `http://localhost:3333/api/render-video`:
+
+```json
+{
+  "text": "Тренд:\nпервый слайд карусели —\nкороткое видео",
+  "highlight": "видео",
+  "fontId": "minimal",
+  "surfaceId": "dark",
+  "accentId": "yellow",
+  "bgType": "glow",
+  "formatId": "threads-4x5",
+  "index": 0,
+  "total": 6
+}
+```
+
+The endpoint returns the raw MP4 file (`Content-Type: video/mp4`). Download as `01-hook.mp4`.
+
+### Rendering from CLI
+
+```bash
+echo '{"text":"Hook text","fontId":"minimal","surfaceId":"dark","accentId":"yellow","bgType":"glow","formatId":"threads-4x5","index":0,"total":6}' > /tmp/props.json
+bun scripts/render-hook.ts /tmp/props.json /tmp/01-hook.mp4
+```
+
+### Chrome executable
+
+Remotion needs a Chromium/Chrome binary. Resolved in this order:
+1. `REMOTION_CHROME_EXECUTABLE` env variable
+2. macOS: `/Applications/Google Chrome.app/...` or Chromium
+3. Linux: `/usr/bin/google-chrome`, `/usr/bin/chromium`, `/usr/bin/chromium-browser`
+4. If none found — Remotion downloads its own headless browser automatically
+
+### Extending the Remotion composition
+
+`HookVideo.tsx` uses `useCurrentFrame()`, `interpolate()`, and `spring()` from Remotion. All 5 font axes and all 8 surface/accent palettes are wired up via `@remotion/google-fonts`.
+
+To add new slide types as animated compositions, add them in `Root.tsx` and implement a new `<Composition>` component alongside `HookVideo.tsx`.
+
+**Important:** CSS transitions and Tailwind animation classes will NOT render correctly in Remotion. Use `interpolate()` and `spring()` for all animations.
+
+The `template/.agents/skills/remotion-best-practices/` directory contains the official Remotion AI skill with detailed best practices for `interpolate`, `spring`, `Sequence`, fonts, timing, and more — these are loaded automatically by Claude Code when working with the Remotion code.
+
+---
+
 ## Future work / TODOs
 
-- **Satori server-side export** — replace browser-based `html-to-image` with Satori + Resvg for CLI export (`bun run export → out/*.png`). Enables headless runs. See `Slashgear/linkedin-carousel-gen` for reference.
+- **All slide types as Remotion compositions** — currently only the hook slide is animatable; extend to body, list, stats, quote, etc.
 - **Cyrillic-optimized adaptive sizing** — current thresholds are calibrated for Latin; Russian copy tends to be 20–30% longer at the same font size.
 - **Pencil MCP mode** — previous skill version had a manual design mode via Pencil; not currently implemented in the template.
