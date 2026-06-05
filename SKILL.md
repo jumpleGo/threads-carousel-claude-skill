@@ -371,6 +371,31 @@ The template includes a Remotion composition that renders the **hook slide** as 
 | `scripts/render-hook.ts` | Programmatic renderer (used by the API route; also runnable as CLI) |
 | `src/app/api/render-video/route.ts` | Next.js POST route — accepts JSON props, returns `video/mp4` |
 
+### Topic scenes — animated visual elements
+
+The `topic` field picks a thematic animated scene rendered behind the text:
+
+| `topic` | Scene | Visual elements |
+|---|---|---|
+| `tech` | Terminal window | Mac-style terminal, syntax-highlighted code lines, blinking cursor, floating `</>` `{}` symbols, circuit traces |
+| `business` | Bar chart | 6 bars growing with spring, trend polyline drawing, growth badge (+164%), upward arrow |
+| `finance` | Candlestick chart | Candlesticks appearing staggered, price curve drawing, animated $-coin, % badge |
+| `creative` | Brush stroke | Paint brush draws across frame, color splashes popping, sparkle bursts |
+| `health` | ECG / heartbeat | Heartbeat line drawing with traveling glow dot, pulsing heart, BPM badge |
+| `education` | Open book | Book springs in, text lines appear on pages, spinning graduation star, floating A/B/✓ |
+| `social` | Smartphone | Phone floating with notification badges (❤️ 2.4K, 💬 341, ↗ 12.7K), ripple rings |
+| `abstract` *(default)* | Constellation | Orbital rings + nodes orbiting the center, connecting lines, neural-network aesthetic |
+
+**Choose by post content:**
+- IT / programming / AI / tools → `tech`
+- Marketing / growth / B2B / strategy → `business`
+- Investing / crypto / money / stocks → `finance`
+- Design / art / content creation → `creative`
+- Health / fitness / wellness / productivity → `health`
+- Courses / skills / learning / education → `education`
+- Social media tips / community / audience → `social`
+- Abstract / philosophy / mindset / general → `abstract`
+
 ### Rendering from the browser (via API)
 
 While `bun dev` is running, POST to `http://localhost:3333/api/render-video`:
@@ -385,7 +410,8 @@ While `bun dev` is running, POST to `http://localhost:3333/api/render-video`:
   "bgType": "glow",
   "formatId": "threads-4x5",
   "index": 0,
-  "total": 6
+  "total": 6,
+  "topic": "tech"
 }
 ```
 

@@ -2,7 +2,7 @@ import { Composition } from "remotion";
 import { HookVideo, hookVideoSchema, defaultHookProps } from "./HookVideo";
 import { FORMAT_PRESETS } from "../lib/presets";
 
-const DURATION_SEC = 5;
+const DURATION_SEC = 7;
 const FPS = 30;
 
 export const RemotionRoot: React.FC = () => {

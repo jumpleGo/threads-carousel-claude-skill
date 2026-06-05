@@ -27,6 +27,10 @@ const FORMAT_IDS: ReadonlySet<string> = new Set([
   "tiktok-9x16", "story-9x16", "wide-16x9",
 ]);
 
+const TOPIC_IDS: ReadonlySet<string> = new Set([
+  "tech", "business", "finance", "creative", "health", "education", "social", "abstract",
+]);
+
 interface HookProps {
   text: string;
   highlight?: string;
@@ -39,6 +43,7 @@ interface HookProps {
   formatId: FormatId;
   index: number;
   total: number;
+  topic?: string;
 }
 
 function validate(p: unknown): p is HookProps {
@@ -54,7 +59,8 @@ function validate(p: unknown): p is HookProps {
     typeof x.accentId === "string" && ACCENT_IDS.has(x.accentId) &&
     typeof x.bgType === "string" && BG_IDS.has(x.bgType) &&
     typeof x.formatId === "string" && FORMAT_IDS.has(x.formatId) &&
-    typeof x.index === "number" && typeof x.total === "number"
+    typeof x.index === "number" && typeof x.total === "number" &&
+    (x.topic === undefined || (typeof x.topic === "string" && TOPIC_IDS.has(x.topic)))
   );
 }
 
