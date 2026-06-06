@@ -385,11 +385,14 @@ While `bun dev` is running, POST to `http://localhost:3333/api/render-video`:
   "bgType": "glow",
   "formatId": "threads-4x5",
   "index": 0,
-  "total": 6
+  "total": 6,
+  "motion": "courier"
 }
 ```
 
 The endpoint returns the raw MP4 file (`Content-Type: video/mp4`). Download as `01-hook.mp4`.
+
+`motion` is an optional string. Omit it (or leave empty) for the default clean fade-in. Set it to a registered motion id to play a custom animated layer (see "Custom hook motion" below).
 
 ### Rendering from CLI
 
@@ -413,6 +416,17 @@ Remotion needs a Chromium/Chrome binary. Resolved in this order:
 To add new slide types as animated compositions, add them in `Root.tsx` and implement a new `<Composition>` component alongside `HookVideo.tsx`.
 
 **Important:** CSS transitions and Tailwind animation classes will NOT render correctly in Remotion. Use `interpolate()` and `spring()` for all animations.
+
+### Custom hook motion (freeform)
+
+The hook video supports per-carousel custom animation via the optional `motion` prop (`z.string().optional()` in `hookVideoSchema`). Motion is **freeform**: there is no fixed library — for a new request you write a bespoke layer component.
+
+- **Default is clean.** With `motion` unset the hook renders a plain word-by-word fade-in. Never add animation unless asked, and never break the empty default.
+- **Each effect is gated by id.** Inside `HookVideo` the layer is rendered as `{props.motion === "<id>" && <YourLayer .../>}`. The shipped example is `motion: "courier"` → `CourierScene`: the Claude sunburst (with eyes that track its direction) runs back and forth hauling task-cards from a metrics stack into a draft-PR tray, with squash/stretch gait, lean, dust puffs and a footfall shadow. Use it as a reference implementation.
+- **To build a new one:** pick a short id, implement a layer component next to `CourierScene`, add a `props.motion === "<id>"` branch, then set `"motion": "<id>"` in `template/hook-props.json` (or the API/CLI props).
+- **Stay clear of the text.** Keep the motion layer in the bottom ~25% of the canvas and size everything off `width`/`height` from `useVideoConfig` so it survives all 6 format presets.
+- Animate only with `interpolate()` / `spring()` / `useCurrentFrame()`.
+- The live preview (`bun dev`) shows a static hook — motion only appears in the rendered MP4.
 
 The `template/.agents/skills/remotion-best-practices/` directory contains the official Remotion AI skill with detailed best practices for `interpolate`, `spring`, `Sequence`, fonts, timing, and more — these are loaded automatically by Claude Code when working with the Remotion code.
 

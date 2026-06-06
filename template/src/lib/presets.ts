@@ -60,6 +60,34 @@ export const FONT_STYLES: Record<FontId, FontStyle> = {
     fontFamily: "var(--font-oswald)",
     hookFontFamily: "var(--font-oswald)",
   },
+  // Современный гротеск — Manrope. Отличная кириллица, чище Inter.
+  grotesk: {
+    id: "grotesk",
+    name: "Grotesk",
+    fontFamily: "var(--font-manrope)",
+    hookFontFamily: "var(--font-manrope)",
+  },
+  // Скруглённый геометрический — Rubik. Дружелюбный, сильная кириллица.
+  rounded: {
+    id: "rounded",
+    name: "Rounded",
+    fontFamily: "var(--font-rubik)",
+    hookFontFamily: "var(--font-rubik)",
+  },
+  // Тяжёлый дисплейный — Russo One (русский шрифт). Мощные хуки.
+  poster: {
+    id: "poster",
+    name: "Poster",
+    fontFamily: "var(--font-russo-one)",
+    hookFontFamily: "var(--font-russo-one)",
+  },
+  // Геометрический постерный — Montserrat. Классика для соцсетей.
+  wide: {
+    id: "wide",
+    name: "Wide",
+    fontFamily: "var(--font-montserrat)",
+    hookFontFamily: "var(--font-montserrat)",
+  },
 };
 
 // ---- Color themes ----

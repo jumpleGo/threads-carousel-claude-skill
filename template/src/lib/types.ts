@@ -26,7 +26,12 @@ export type BgType =
   | "noise"
   | "bignumber"
   | "glow"
-  | "paper";
+  | "paper"
+  | "mesh"
+  | "waves"
+  | "rings"
+  | "cross"
+  | "confetti";
 
 export type FormatId =
   | "threads-4x5"
@@ -39,7 +44,16 @@ export type FormatId =
 // ---- Three independent style axes ----
 
 /** Font / typeface selection */
-export type FontId = "minimal" | "editorial" | "clean" | "mono" | "condensed";
+export type FontId =
+  | "minimal"
+  | "editorial"
+  | "clean"
+  | "mono"
+  | "condensed"
+  | "grotesk"
+  | "rounded"
+  | "poster"
+  | "wide";
 
 /** Surface — bg + text neutrals (no pop color). */
 export type SurfaceId =
@@ -96,6 +110,16 @@ export interface Accent {
 
 // ---- Slide data ----
 
+/** Иконка-декорация поверх слайда. Универсальная — любая картинка. */
+export interface IconDeco {
+  src: string;        // data-URL или путь /images/...
+  x: number;          // позиция центра, % ширины слайда (0–100)
+  y: number;          // позиция центра, % высоты слайда (0–100)
+  size: number;       // ширина в px в координатах холста
+  color?: string;     // если задан — иконка перекрашивается (картинка как маска)
+  rotation?: number;  // поворот в градусах
+}
+
 export interface SlideData {
   type: SlideType;
   text?: string;
@@ -130,6 +154,10 @@ export interface SlideData {
   bigNumber?: string;
   // highlight variant — "italic-box" renders highlighted word in Playfair italic on colored box
   highlightStyle?: "default" | "italic-box";
+  // универсальные иконки-декорации поверх слайда (любые картинки, любое число)
+  icons?: IconDeco[];
+  // ручной размер основного текста (px). Если задан — отключает авто-подбор по числу строк.
+  fontSize?: number;
   // ---- per-slide style overrides (when set, override the global toolbar value)
   surface?: SurfaceId;
   accent?: AccentId;

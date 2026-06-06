@@ -2,7 +2,7 @@
 
 import { useRef, useState, useCallback, useEffect, ReactNode, createContext, useContext } from "react";
 import { toPng, toJpeg } from "html-to-image";
-import type { SlideData, BgType, StylePreset, FontId, SurfaceId, AccentId, PurposeId, FormatId } from "../lib/types";
+import type { SlideData, IconDeco, BgType, StylePreset, FontId, SurfaceId, AccentId, Accent, PurposeId, FormatId } from "../lib/types";
 import { FONT_STYLES, SURFACES, ACCENTS, composePreset, FORMAT_PRESETS } from "../lib/presets";
 import { SLIDES as INITIAL_SLIDES, DEFAULT_FONT, DEFAULT_SURFACE, DEFAULT_ACCENT, DEFAULT_PURPOSE, DEFAULT_BG, DEFAULT_FORMAT } from "../slides";
 
@@ -11,6 +11,10 @@ const CANVAS_H = FORMAT_PRESETS[DEFAULT_FORMAT].h;
 
 const CanvasSizeContext = createContext({ w: CANVAS_W, h: CANVAS_H });
 function useCanvasSize() { return useContext(CanvasSizeContext); }
+
+// Глобальный тумблер показа иконок-декораций (управляется из тулбара)
+const ShowIconsContext = createContext(true);
+function useShowIcons() { return useContext(ShowIconsContext); }
 
 // ============================================================
 // ADAPTIVE FONT SIZE
@@ -369,6 +373,125 @@ function GlowDecoration({
   );
 }
 
+// Аврора/меш — несколько мягких радиальных пятен акцентного цвета.
+function MeshDecoration({ slideIndex, preset }: { slideIndex: number; preset: StylePreset }) {
+  const { w: CANVAS_W, h: CANVAS_H } = useCanvasSize();
+  const { r, g, b } = hexToRgb(preset.accentColor);
+  const { r: tr, g: tg, b: tb } = hexToRgb(preset.textColor);
+  const flip = slideIndex % 2 === 0;
+  const a = (x: number) => `rgba(${r},${g},${b},${x})`;
+  const t = (x: number) => `rgba(${tr},${tg},${tb},${x})`;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        pointerEvents: "none",
+        backgroundImage: [
+          `radial-gradient(50% 45% at ${flip ? 18 : 82}% 22%, ${a(0.32)} 0%, transparent 60%)`,
+          `radial-gradient(45% 40% at ${flip ? 88 : 12}% 78%, ${a(0.2)} 0%, transparent 60%)`,
+          `radial-gradient(40% 38% at 60% 95%, ${t(0.14)} 0%, transparent 60%)`,
+        ].join(","),
+        filter: "blur(40px)",
+        // подрезаем blur по краям, чтобы не вылезал за слайд
+        width: CANVAS_W,
+        height: CANVAS_H,
+        overflow: "hidden",
+      }}
+    />
+  );
+}
+
+// Плавные волны у нижнего края.
+function WavesDecoration({ slideIndex, preset }: { slideIndex: number; preset: StylePreset }) {
+  const { w: CANVAS_W, h: CANVAS_H } = useCanvasSize();
+  const { r, g, b } = hexToRgb(preset.accentColor);
+  const layers = [0.05, 0.08, 0.12];
+  return (
+    <svg width={CANVAS_W} height={CANVAS_H} style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none" }}>
+      {layers.map((op, i) => {
+        const baseY = CANVAS_H - 60 - i * 140;
+        const amp = 70 + i * 20;
+        const d = `M0 ${baseY} C ${CANVAS_W * 0.25} ${baseY - amp}, ${CANVAS_W * 0.4} ${baseY + amp}, ${CANVAS_W * 0.55} ${baseY} S ${CANVAS_W * 0.85} ${baseY - amp}, ${CANVAS_W + 40} ${baseY - 10} L ${CANVAS_W} ${CANVAS_H} L 0 ${CANVAS_H} Z`;
+        return <path key={i} d={d} fill={`rgba(${r},${g},${b},${op})`} transform={slideIndex % 2 ? `translate(${CANVAS_W} 0) scale(-1 1)` : undefined} />;
+      })}
+    </svg>
+  );
+}
+
+// Концентрические кольца в углу (чередуется по слайдам).
+function RingsDecoration({ slideIndex, preset }: { slideIndex: number; preset: StylePreset }) {
+  const { w: CANVAS_W, h: CANVAS_H } = useCanvasSize();
+  const { r, g, b } = hexToRgb(preset.accentColor);
+  const corners = [
+    { cx: CANVAS_W - 120, cy: 140 },
+    { cx: 140, cy: CANVAS_H - 160 },
+    { cx: 140, cy: 140 },
+    { cx: CANVAS_W - 120, cy: CANVAS_H - 160 },
+  ];
+  const { cx, cy } = corners[slideIndex % corners.length];
+  return (
+    <svg width={CANVAS_W} height={CANVAS_H} style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none" }}>
+      {Array.from({ length: 6 }, (_, i) => (
+        <circle key={i} cx={cx} cy={cy} r={90 + i * 95} fill="none" stroke={`rgba(${r},${g},${b},0.12)`} strokeWidth={3} />
+      ))}
+    </svg>
+  );
+}
+
+// Сетка из плюсов (Memphis-стиль).
+function CrossDecoration({ preset }: { preset: StylePreset }) {
+  const { w: CANVAS_W, h: CANVAS_H } = useCanvasSize();
+  const { r, g, b } = hexToRgb(preset.accentColor);
+  const c = `rgba(${r},${g},${b},0.16)`;
+  return (
+    <svg width={CANVAS_W} height={CANVAS_H} style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none" }}>
+      <defs>
+        <pattern id="crosspat" width="90" height="90" patternUnits="userSpaceOnUse">
+          <line x1="45" y1="34" x2="45" y2="56" stroke={c} strokeWidth="3" strokeLinecap="round" />
+          <line x1="34" y1="45" x2="56" y2="45" stroke={c} strokeWidth="3" strokeLinecap="round" />
+        </pattern>
+      </defs>
+      <rect width={CANVAS_W} height={CANVAS_H} fill="url(#crosspat)" />
+    </svg>
+  );
+}
+
+// Разбросанные фигурки (кружок / плюс / треугольник) — сид по слайду.
+function ConfettiDecoration({ slideIndex, preset }: { slideIndex: number; preset: StylePreset }) {
+  const { w: CANVAS_W, h: CANVAS_H } = useCanvasSize();
+  const { r, g, b } = hexToRgb(preset.accentColor);
+  const rng = seededRandom(slideIndex * 1311 + 7);
+  const shapes: ReactNode[] = [];
+  const count = 18;
+  for (let i = 0; i < count; i++) {
+    const x = rng() * CANVAS_W;
+    const y = rng() * CANVAS_H;
+    const s = 10 + rng() * 26;
+    const op = 0.1 + rng() * 0.14;
+    const col = `rgba(${r},${g},${b},${op})`;
+    const kind = Math.floor(rng() * 3);
+    const rot = rng() * 360;
+    if (kind === 0) {
+      shapes.push(<circle key={i} cx={x} cy={y} r={s / 2} fill="none" stroke={col} strokeWidth={3} />);
+    } else if (kind === 1) {
+      shapes.push(
+        <g key={i} transform={`translate(${x} ${y}) rotate(${rot})`} stroke={col} strokeWidth={3} strokeLinecap="round">
+          <line x1={-s / 2} y1={0} x2={s / 2} y2={0} />
+          <line x1={0} y1={-s / 2} x2={0} y2={s / 2} />
+        </g>,
+      );
+    } else {
+      shapes.push(<path key={i} d={`M${x} ${y - s / 2} L${x + s / 2} ${y + s / 2} L${x - s / 2} ${y + s / 2} Z`} fill="none" stroke={col} strokeWidth={3} strokeLinejoin="round" />);
+    }
+  }
+  return (
+    <svg width={CANVAS_W} height={CANVAS_H} style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none" }}>
+      {shapes}
+    </svg>
+  );
+}
+
 function SlideBackground({
   bgType,
   slideIndex,
@@ -393,6 +516,16 @@ function SlideBackground({
       return <BigNumberDecoration slideIndex={slideIndex} preset={preset} />;
     case "glow":
       return <GlowDecoration slideIndex={slideIndex} preset={preset} />;
+    case "mesh":
+      return <MeshDecoration slideIndex={slideIndex} preset={preset} />;
+    case "waves":
+      return <WavesDecoration slideIndex={slideIndex} preset={preset} />;
+    case "rings":
+      return <RingsDecoration slideIndex={slideIndex} preset={preset} />;
+    case "cross":
+      return <CrossDecoration preset={preset} />;
+    case "confetti":
+      return <ConfettiDecoration slideIndex={slideIndex} preset={preset} />;
     case "none":
     default:
       return null;
@@ -597,7 +730,7 @@ function SlideHook({
       {data.badge && <Badge text={data.badge} preset={preset} />}
       <div
         style={{
-          fontSize: getAdaptiveFontSize(data.text || "", "hook"),
+          fontSize: data.fontSize ?? getAdaptiveFontSize(data.text || "", "hook"),
           fontWeight: 800,
           color: preset.textColor,
           // 1.08 instead of 0.95 — tight but leaves room for italic-box highlight
@@ -716,7 +849,7 @@ function SlideBody({
       ) : (
         <div
           style={{
-            fontSize: getAdaptiveFontSize(data.text || "", "body"),
+            fontSize: data.fontSize ?? getAdaptiveFontSize(data.text || "", "body"),
             fontWeight: preset.bodyFontWeight ?? 600,
             color: preset.bodyColor ?? preset.textColor,
             lineHeight: preset.bodyLineHeight ?? 1.2,
@@ -1630,45 +1763,196 @@ function SlideNumber({
   );
 }
 
+const clampN = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+// Одна иконка-декорация. Перекрашивается через mask, если задан color.
+function IconDecoView({ icon }: { icon: IconDeco }) {
+  const box = { width: icon.size, height: icon.size, display: "block" as const };
+  if (icon.color) {
+    return (
+      <div
+        style={{
+          ...box,
+          backgroundColor: icon.color,
+          WebkitMaskImage: `url(${icon.src})`,
+          maskImage: `url(${icon.src})`,
+          WebkitMaskRepeat: "no-repeat",
+          maskRepeat: "no-repeat",
+          WebkitMaskSize: "contain",
+          maskSize: "contain",
+          WebkitMaskPosition: "center",
+          maskPosition: "center",
+        }}
+      />
+    );
+  }
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={icon.src} alt="" style={{ ...box, objectFit: "contain" }} draggable={false} />;
+}
+
+// Слой иконок поверх слайда. editable → drag для перемещения + угловой хват для масштаба.
+function IconLayer({
+  icons,
+  editable,
+  selected,
+  onSelect,
+  onChange,
+}: {
+  icons: IconDeco[];
+  editable?: boolean;
+  selected?: number | null;
+  onSelect?: (i: number | null) => void;
+  onChange?: (icons: IconDeco[]) => void;
+}) {
+  const { w: CANVAS_W } = useCanvasSize();
+  const layerRef = useRef<HTMLDivElement>(null);
+
+  const begin = (i: number, mode: "move" | "resize") => (e: React.PointerEvent) => {
+    if (!editable || !onChange) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onSelect?.(i);
+    const layer = layerRef.current;
+    if (!layer) return;
+    const rect = layer.getBoundingClientRect(); // отражает текущий масштаб превью
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const ic = icons[i];
+    const move = (ev: PointerEvent) => {
+      let next: IconDeco;
+      if (mode === "move") {
+        const dxPct = ((ev.clientX - startX) / rect.width) * 100;
+        const dyPct = ((ev.clientY - startY) / rect.height) * 100;
+        next = { ...ic, x: clampN(ic.x + dxPct, 0, 100), y: clampN(ic.y + dyPct, 0, 100) };
+      } else {
+        const dPx = ((ev.clientX - startX) / rect.width) * CANVAS_W;
+        next = { ...ic, size: clampN(Math.round(ic.size + dPx), 24, CANVAS_W) };
+      }
+      onChange(icons.map((x, j) => (j === i ? next : x)));
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  return (
+    <div
+      ref={layerRef}
+      style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 5 }}
+    >
+      {icons.map((icon, i) => {
+        const isSel = editable && selected === i;
+        return (
+          <div
+            key={i}
+            onPointerDown={begin(i, "move")}
+            onClick={(e) => { if (editable) e.stopPropagation(); }}
+            style={{
+              position: "absolute",
+              left: `${icon.x}%`,
+              top: `${icon.y}%`,
+              transform: `translate(-50%, -50%) rotate(${icon.rotation || 0}deg)`,
+              pointerEvents: editable ? "auto" : "none",
+              cursor: editable ? "move" : "default",
+              outline: isSel ? "2px dashed rgba(255,255,255,0.7)" : "none",
+              outlineOffset: 6,
+            }}
+          >
+            <IconDecoView icon={icon} />
+            {isSel && (
+              <div
+                onPointerDown={begin(i, "resize")}
+                title="Тянуть — масштаб"
+                style={{
+                  position: "absolute",
+                  right: -10,
+                  bottom: -10,
+                  width: 20,
+                  height: 20,
+                  borderRadius: "50%",
+                  background: "#fff",
+                  border: "2px solid #6366F1",
+                  cursor: "nwse-resize",
+                }}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function Slide({
   data,
   preset,
   index,
   total,
   bgType,
+  editable,
+  selectedIcon,
+  onSelectIcon,
+  onIconsChange,
 }: {
   data: SlideData;
   preset: StylePreset;
   index: number;
   total: number;
   bgType: BgType;
+  editable?: boolean;
+  selectedIcon?: number | null;
+  onSelectIcon?: (i: number | null) => void;
+  onIconsChange?: (icons: IconDeco[]) => void;
 }) {
-  switch (data.type) {
-    case "hook":
-      return <SlideHook data={data} preset={preset} index={index} total={total} bgType={bgType} />;
-    case "list":
-      return <SlideList data={data} preset={preset} index={index} total={total} bgType={bgType} />;
-    case "stats":
-      return <SlideStats data={data} preset={preset} index={index} total={total} bgType={bgType} />;
-    case "quote":
-      return <SlideQuote data={data} preset={preset} index={index} total={total} bgType={bgType} />;
-    case "checklist":
-      return <SlideChecklist data={data} preset={preset} index={index} total={total} bgType={bgType} />;
-    case "process":
-      return <SlideProcess data={data} preset={preset} index={index} total={total} bgType={bgType} />;
-    case "comparison":
-      return <SlideComparison data={data} preset={preset} index={index} total={total} bgType={bgType} />;
-    case "image":
-      return <SlideImage data={data} preset={preset} index={index} total={total} bgType={bgType} />;
-    case "emoji":
-      return <SlideEmoji data={data} preset={preset} index={index} total={total} bgType={bgType} />;
-    case "number":
-      return <SlideNumber data={data} preset={preset} index={index} total={total} bgType={bgType} />;
-    case "body":
-    case "cta":
-    default:
-      return <SlideBody data={data} preset={preset} index={index} total={total} bgType={bgType} />;
-  }
+  const { w: CANVAS_W, h: CANVAS_H } = useCanvasSize();
+  const showIcons = useShowIcons();
+  const inner = (() => {
+    switch (data.type) {
+      case "hook":
+        return <SlideHook data={data} preset={preset} index={index} total={total} bgType={bgType} />;
+      case "list":
+        return <SlideList data={data} preset={preset} index={index} total={total} bgType={bgType} />;
+      case "stats":
+        return <SlideStats data={data} preset={preset} index={index} total={total} bgType={bgType} />;
+      case "quote":
+        return <SlideQuote data={data} preset={preset} index={index} total={total} bgType={bgType} />;
+      case "checklist":
+        return <SlideChecklist data={data} preset={preset} index={index} total={total} bgType={bgType} />;
+      case "process":
+        return <SlideProcess data={data} preset={preset} index={index} total={total} bgType={bgType} />;
+      case "comparison":
+        return <SlideComparison data={data} preset={preset} index={index} total={total} bgType={bgType} />;
+      case "image":
+        return <SlideImage data={data} preset={preset} index={index} total={total} bgType={bgType} />;
+      case "emoji":
+        return <SlideEmoji data={data} preset={preset} index={index} total={total} bgType={bgType} />;
+      case "number":
+        return <SlideNumber data={data} preset={preset} index={index} total={total} bgType={bgType} />;
+      case "body":
+      case "cta":
+      default:
+        return <SlideBody data={data} preset={preset} index={index} total={total} bgType={bgType} />;
+    }
+  })();
+
+  const icons = data.icons || [];
+  if ((!icons.length && !editable) || !showIcons) return inner;
+
+  return (
+    <div style={{ position: "relative", width: CANVAS_W, height: CANVAS_H }}>
+      {inner}
+      <IconLayer
+        icons={icons}
+        editable={editable}
+        selected={selectedIcon}
+        onSelect={onSelectIcon}
+        onChange={onIconsChange}
+      />
+    </div>
+  );
 }
 
 // ============================================================
@@ -1681,12 +1965,20 @@ function SlidePreview({
   index,
   total,
   bgType,
+  editable,
+  selectedIcon,
+  onSelectIcon,
+  onIconsChange,
 }: {
   data: SlideData;
   preset: StylePreset;
   index: number;
   total: number;
   bgType: BgType;
+  editable?: boolean;
+  selectedIcon?: number | null;
+  onSelectIcon?: (i: number | null) => void;
+  onIconsChange?: (icons: IconDeco[]) => void;
 }) {
   const { w: CANVAS_W, h: CANVAS_H } = useCanvasSize();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1728,7 +2020,17 @@ function SlidePreview({
           height: CANVAS_H,
         }}
       >
-        <Slide data={data} preset={preset} index={index} total={total} bgType={bgType} />
+        <Slide
+          data={data}
+          preset={preset}
+          index={index}
+          total={total}
+          bgType={bgType}
+          editable={editable}
+          selectedIcon={selectedIcon}
+          onSelectIcon={onSelectIcon}
+          onIconsChange={onIconsChange}
+        />
       </div>
     </div>
   );
@@ -1758,11 +2060,12 @@ const T = {
     statusVideo: "Rendering MP4…",
     videoHint: "5 sec animated hook for mixed-media carousels",
     footer: (w: number, h: number, n: number) =>
-      `${w}×${h}px — ${n} slides — Click a slide to export individually`,
+      `${w}×${h}px — ${n} slides — use the ↓ PNG button under a slide to export it`,
     modes: { carousel: "Carousel", presentation: "Presentation" } as Record<PurposeId, string>,
     bgs: {
       none: "None", blobs: "Blobs", grid: "Grid", lines: "Lines",
       noise: "Noise", bignumber: "Bignumber", glow: "Glow", paper: "Ruled",
+      mesh: "Mesh", waves: "Waves", rings: "Rings", cross: "Crosses", confetti: "Confetti",
     } as Record<BgType, string>,
     surfaces: {
       dark: "Dark", white: "White", light: "Light", paper: "Paper",
@@ -1791,11 +2094,12 @@ const T = {
     statusVideo: "Рендер MP4…",
     videoHint: "5-сек анимированный hook для mixed-media карусели",
     footer: (w: number, h: number, n: number) =>
-      `${w}×${h}px — ${n} слайдов — Нажми на слайд для экспорта`,
+      `${w}×${h}px — ${n} слайдов — экспорт слайда кнопкой ↓ PNG под ним`,
     modes: { carousel: "Карусель", presentation: "Презентация" } as Record<PurposeId, string>,
     bgs: {
       none: "Нет", blobs: "Пятна", grid: "Сетка", lines: "Линии",
       noise: "Шум", bignumber: "Номер", glow: "Свечение", paper: "Линейка",
+      mesh: "Меш", waves: "Волны", rings: "Кольца", cross: "Кресты", confetti: "Конфетти",
     } as Record<BgType, string>,
     surfaces: {
       dark: "Тёмный", white: "Белый", light: "Светлый", paper: "Бумага",
@@ -1849,10 +2153,10 @@ const EDITOR_LABELS = {
 } as const;
 
 const STYLE_OPTIONS = {
-  font: ["minimal", "editorial", "clean", "mono", "condensed"] as const,
+  font: ["minimal", "editorial", "clean", "mono", "condensed", "grotesk", "rounded", "poster", "wide"] as const,
   surface: ["dark", "white", "light", "paper", "gradient", "pastel", "neon", "ember"] as const,
   accent: ["yellow", "red", "teal", "coral", "orange", "violet", "lime", "blue", "fuchsia", "pink", "amber"] as const,
-  bg: ["none", "blobs", "grid", "lines", "noise", "bignumber", "glow", "paper"] as const,
+  bg: ["none", "blobs", "grid", "lines", "noise", "bignumber", "glow", "paper", "mesh", "waves", "rings", "cross", "confetti"] as const,
 };
 
 const IMAGE_LAYOUTS = ["background", "contain", "top", "bottom", "left", "right"] as const;
@@ -1953,11 +2257,18 @@ function StyleSelect<T extends string>({
 }
 
 function SlideEditor({
-  slide, onChange, lang,
+  slide, onChange, lang, iconLib,
 }: {
-  slide: SlideData; onChange: (patch: Partial<SlideData>) => void; lang: EditorLang;
+  slide: SlideData; onChange: (patch: Partial<SlideData>) => void; lang: EditorLang; iconLib: string[];
 }) {
   const L = EDITOR_LABELS[lang];
+  const ru = lang === "ru";
+  const slideIcons = slide.icons || [];
+  const patchIcon = (k: number, p: Partial<IconDeco>) =>
+    onChange({ icons: slideIcons.map((ic, j) => (j === k ? { ...ic, ...p } : ic)) });
+  const addIconFromLib = (src: string) =>
+    onChange({ icons: [...slideIcons, { src, x: 50, y: 50, size: 200, rotation: 0 } as IconDeco] });
+  const removeIcon = (k: number) => onChange({ icons: slideIcons.filter((_, j) => j !== k) });
   const hasStructured =
     Array.isArray(slide.stats) || Array.isArray(slide.steps) || Array.isArray(slide.points);
   const hasStyleOverride =
@@ -1974,6 +2285,31 @@ function SlideEditor({
       {slide.text !== undefined && (
         <EditorRow label={L.text}>
           <ScalarInput multiline value={slide.text} onChange={(v) => onChange({ text: v })} />
+        </EditorRow>
+      )}
+      {(slide.type === "hook" || slide.type === "body" || slide.type === "cta") && (
+        <EditorRow label={ru ? "Размер текста" : "Text size"}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, width: "100%" }}>
+            <input
+              type="range"
+              min={24}
+              max={220}
+              value={slide.fontSize ?? getAdaptiveFontSize(slide.text || "", slide.type === "hook" ? "hook" : "body")}
+              onChange={(e) => onChange({ fontSize: Number(e.target.value) })}
+              style={{ flex: 1 }}
+            />
+            <span style={{ width: 48, textAlign: "right", color: slide.fontSize ? "#F59E0B" : "#888", fontVariantNumeric: "tabular-nums" }}>
+              {slide.fontSize ?? getAdaptiveFontSize(slide.text || "", slide.type === "hook" ? "hook" : "body")}px
+            </span>
+            <button
+              type="button"
+              onClick={() => onChange({ fontSize: undefined })}
+              title={ru ? "Авто-размер по числу строк" : "Auto size by line count"}
+              style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid #333", background: slide.fontSize ? "transparent" : "#333", color: slide.fontSize ? "#888" : "#fff", cursor: "pointer", fontSize: 11 }}
+            >
+              {ru ? "Авто" : "Auto"}
+            </button>
+          </div>
         </EditorRow>
       )}
       {slide.title !== undefined && (
@@ -2095,6 +2431,71 @@ function SlideEditor({
         </div>
       )}
 
+      {/* Иконки на слайде */}
+      <details style={{ marginTop: 10, borderTop: "1px solid #262626", paddingTop: 10 }} open={slideIcons.length > 0}>
+        <summary style={{ cursor: "pointer", fontSize: 10, color: slideIcons.length ? "#EAB308" : "#888", textTransform: "uppercase", letterSpacing: "0.08em", userSelect: "none" }}>
+          {ru ? "Иконки" : "Icons"}{slideIcons.length ? ` ● ${slideIcons.length}` : ""}
+        </summary>
+
+        {/* Палитра библиотеки — клик добавляет на слайд */}
+        {iconLib.length > 0 ? (
+          <div style={{ marginTop: 8 }}>
+            <div style={{ fontSize: 10, color: "#666", marginBottom: 4 }}>{ru ? "Добавить из библиотеки:" : "Add from library:"}</div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {iconLib.map((src, k) => (
+                <button key={k} type="button" onClick={() => addIconFromLib(src)} title={ru ? "Добавить на слайд" : "Add to slide"} style={{ width: 40, height: 40, borderRadius: 6, border: "1px solid #333", background: "#1a1a1a", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
+                  <img src={src} alt="" style={{ maxWidth: 32, maxHeight: 32, objectFit: "contain" }} />
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div style={{ marginTop: 8, fontSize: 10, color: "#666", lineHeight: 1.4 }}>
+            {ru ? "Сначала загрузи картинки в тулбаре (строка «Иконки» → «Загрузить»)." : "Upload images in the toolbar (Icons row → Upload) first."}
+          </div>
+        )}
+
+        {/* Список размещённых иконок с контролами */}
+        {slideIcons.map((ic, k) => (
+          <div key={k} style={{ marginTop: 10, padding: 8, background: "#141414", border: "1px solid #262626", borderRadius: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+              <img src={ic.src} alt="" style={{ width: 24, height: 24, objectFit: "contain" }} />
+              <span style={{ fontSize: 11, color: "#aaa" }}>#{k + 1}</span>
+              <button type="button" onClick={() => removeIcon(k)} style={{ marginLeft: "auto", padding: "3px 8px", borderRadius: 6, border: "1px solid #7f1d1d", background: "transparent", color: "#f87171", cursor: "pointer", fontSize: 11 }}>{ru ? "Удалить" : "Delete"}</button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "auto 1fr auto", gap: "6px 8px", alignItems: "center", fontSize: 11, color: "#888" }}>
+              <span>{ru ? "Размер" : "Size"}</span>
+              <input type="range" min={24} max={900} value={ic.size} onChange={(e) => patchIcon(k, { size: Number(e.target.value) })} />
+              <span style={{ width: 42, textAlign: "right", color: "#ccc" }}>{ic.size}px</span>
+
+              <span>{ru ? "Поворот" : "Rotate"}</span>
+              <input type="range" min={-180} max={180} value={ic.rotation || 0} onChange={(e) => patchIcon(k, { rotation: Number(e.target.value) })} />
+              <span style={{ width: 42, textAlign: "right", color: "#ccc" }}>{ic.rotation || 0}°</span>
+
+              <span>{ru ? "По X" : "X"}</span>
+              <input type="range" min={0} max={100} value={ic.x} onChange={(e) => patchIcon(k, { x: Number(e.target.value) })} />
+              <span style={{ width: 42, textAlign: "right", color: "#ccc" }}>{Math.round(ic.x)}%</span>
+
+              <span>{ru ? "По Y" : "Y"}</span>
+              <input type="range" min={0} max={100} value={ic.y} onChange={(e) => patchIcon(k, { y: Number(e.target.value) })} />
+              <span style={{ width: 42, textAlign: "right", color: "#ccc" }}>{Math.round(ic.y)}%</span>
+
+              <span>{ru ? "Цвет" : "Color"}</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input type="color" value={ic.color || "#ffffff"} onChange={(e) => patchIcon(k, { color: e.target.value })} style={{ width: 32, height: 24, padding: 0, border: "1px solid #333", borderRadius: 4, background: "transparent", cursor: "pointer" }} />
+                {ic.color && (
+                  <button type="button" onClick={() => patchIcon(k, { color: undefined })} title={ru ? "Без перекраски (оригинальные цвета)" : "Original colors"} style={{ padding: "3px 8px", borderRadius: 6, border: "1px solid #333", background: "transparent", color: "#888", cursor: "pointer", fontSize: 11 }}>{ru ? "Сброс" : "Reset"}</button>
+                )}
+              </div>
+              <span />
+            </div>
+          </div>
+        ))}
+        <div style={{ marginTop: 6, fontSize: 10, color: "#555", lineHeight: 1.4 }}>
+          {ru ? "В превью иконку можно таскать мышью, а угловой кружок — масштаб." : "Drag the icon in the preview; the corner dot resizes it."}
+        </div>
+      </details>
+
       <details style={{ marginTop: 10, borderTop: "1px solid #262626", paddingTop: 10 }} open={hasStyleOverride}>
         <summary style={{ cursor: "pointer", fontSize: 10, color: hasStyleOverride ? "#F59E0B" : "#888", textTransform: "uppercase", letterSpacing: "0.08em", userSelect: "none" }}>
           {L.styleSection}{hasStyleOverride ? " ●" : ""}
@@ -2135,14 +2536,35 @@ export default function CarouselPage() {
   const [fontId, setFontId] = useState<FontId>(DEFAULT_FONT);
   const [surfaceId, setSurfaceId] = useState<SurfaceId>(DEFAULT_SURFACE);
   const [accentId, setAccentId] = useState<AccentId>(DEFAULT_ACCENT);
+  const [customAccent, setCustomAccent] = useState<string | null>(null); // произвольный цвет акцента из палитры
   const [purposeId, setPurposeId] = useState<PurposeId>(DEFAULT_PURPOSE);
   const [formatId, setFormatId] = useState<FormatId>(DEFAULT_FORMAT);
   const [bgType, setBgType] = useState<BgType>(DEFAULT_BG);
+  const [showIcons, setShowIcons] = useState(true);
+  const [iconLib, setIconLib] = useState<string[]>([]); // библиотека загруженных картинок (data-URL)
+  // выбранная иконка для интерактивного редактирования: { s: слайд, i: индекс иконки }
+  const [sel, setSel] = useState<{ s: number; i: number } | null>(null);
   const [slidesState, setSlidesState] = useState<SlideData[]>(INITIAL_SLIDES);
+
+  // Загрузка картинок в библиотеку → data-URL (встраиваются, путей не надо)
+  const uploadToLib = useCallback((files: FileList | null) => {
+    if (!files) return;
+    Array.from(files).forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => setIconLib((prev) => [...prev, reader.result as string]);
+      reader.readAsDataURL(file);
+    });
+  }, []);
+
   const SLIDES = slidesState;
   const updateSlide = useCallback(
     (i: number, patch: Partial<SlideData>) =>
       setSlidesState((prev) => prev.map((s, idx) => (idx === i ? { ...s, ...patch } : s))),
+    [],
+  );
+  const setSlideIcons = useCallback(
+    (slideIdx: number, icons: IconDeco[]) =>
+      setSlidesState((prev) => prev.map((s, idx) => (idx === slideIdx ? { ...s, icons } : s))),
     [],
   );
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
@@ -2164,14 +2586,19 @@ export default function CarouselPage() {
     (slide: SlideData) => {
       const f = slide.font ?? fontId;
       const su = slide.surface ?? surfaceId;
-      const ac = slide.accent ?? accentId;
       const bg = slide.bg ?? bgType;
+      // акцент: per-slide override → иначе произвольный цвет из палитры → иначе пресет
+      const accent: Accent = slide.accent
+        ? ACCENTS[slide.accent]
+        : customAccent
+          ? { id: "custom" as AccentId, name: "Custom", color: customAccent }
+          : ACCENTS[accentId];
       return {
-        preset: composePreset(FONT_STYLES[f], SURFACES[su], ACCENTS[ac], purposeId),
+        preset: composePreset(FONT_STYLES[f], SURFACES[su], accent, purposeId),
         bgType: bg,
       };
     },
-    [fontId, surfaceId, accentId, bgType, purposeId],
+    [fontId, surfaceId, accentId, customAccent, bgType, purposeId],
   );
 
   const captureSlide = useCallback(
@@ -2345,6 +2772,7 @@ export default function CarouselPage() {
 
   return (
     <CanvasSizeContext.Provider value={{ w: canvasW, h: canvasH }}>
+     <ShowIconsContext.Provider value={showIcons}>
     <div suppressHydrationWarning style={{ minHeight: "100vh", padding: 32 }}>
       {/* Toolbar */}
       <div style={{ marginBottom: 32 }}>
@@ -2459,19 +2887,21 @@ export default function CarouselPage() {
           {/* Accent (pop color) */}
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ fontSize: 11, color: "#666", width: 90, flexShrink: 0 }}>{t.rowAccent}</span>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {Object.values(ACCENTS).map((a) => (
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+              {Object.values(ACCENTS).map((a) => {
+                const active = !customAccent && accentId === a.id;
+                return (
                 <button
                   key={a.id}
-                  onClick={() => setAccentId(a.id)}
+                  onClick={() => { setAccentId(a.id); setCustomAccent(null); }}
                   title={t.accents[a.id]}
                   style={{
                     padding: "9px 14px",
                     minHeight: 36,
                     borderRadius: 8,
-                    border: accentId === a.id ? `2px solid ${a.color}` : "1px solid #333",
-                    background: accentId === a.id ? a.color : "transparent",
-                    color: accentId === a.id ? "#000" : "#fff",
+                    border: active ? `2px solid ${a.color}` : "1px solid #333",
+                    background: active ? a.color : "transparent",
+                    color: active ? "#000" : "#fff",
                     cursor: "pointer",
                     fontSize: 12,
                     fontWeight: 600,
@@ -2480,7 +2910,34 @@ export default function CarouselPage() {
                 >
                   {t.accents[a.id]}
                 </button>
-              ))}
+                );
+              })}
+              {/* Произвольный цвет из палитры */}
+              <label
+                title={lang === "ru" ? "Свой цвет акцента" : "Custom accent color"}
+                style={{
+                  display: "inline-flex", alignItems: "center", gap: 6,
+                  padding: "5px 10px", minHeight: 36, borderRadius: 8,
+                  border: customAccent ? `2px solid ${customAccent}` : "1px solid #333",
+                  background: customAccent ? customAccent : "transparent",
+                  color: customAccent ? "#000" : "#fff", cursor: "pointer", fontSize: 12, fontWeight: 600,
+                }}
+                className="tb-btn"
+              >
+                <span style={{ fontSize: 14, lineHeight: 1 }}>🎨</span>
+                {lang === "ru" ? "Свой" : "Custom"}
+                <input
+                  type="color"
+                  value={customAccent || "#FACC15"}
+                  onChange={(e) => setCustomAccent(e.target.value)}
+                  style={{ width: 22, height: 22, padding: 0, border: "none", background: "transparent", cursor: "pointer" }}
+                />
+              </label>
+              {customAccent && (
+                <button onClick={() => setCustomAccent(null)} title={lang === "ru" ? "Вернуть пресет" : "Back to preset"} style={{ padding: "9px 10px", minHeight: 36, borderRadius: 8, border: "1px solid #333", background: "transparent", color: "#888", cursor: "pointer", fontSize: 12 }} className="tb-btn">
+                  ×
+                </button>
+              )}
             </div>
           </div>
 
@@ -2488,10 +2945,33 @@ export default function CarouselPage() {
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ fontSize: 11, color: "#666", width: 90, flexShrink: 0 }}>{t.rowBg}</span>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {(["none", "blobs", "grid", "lines", "paper", "noise", "bignumber", "glow"] as BgType[]).map((bg) => (
+              {(["none", "blobs", "grid", "lines", "paper", "noise", "bignumber", "glow", "mesh", "waves", "rings", "cross", "confetti"] as BgType[]).map((bg) => (
                 <button key={bg} onClick={() => setBgType(bg)} style={{ padding: "9px 12px", minHeight: 36, borderRadius: 8, border: bgType === bg ? "2px solid #22C55E" : "1px solid #333", background: bgType === bg ? "#22C55E" : "transparent", color: "#fff", cursor: "pointer", fontSize: 12, fontWeight: 500 }} className="tb-btn">
                   {t.bgs[bg]}
                 </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Icons — тумблер показа, загрузка в библиотеку, палитра загруженных */}
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 11, color: "#666", width: 90, flexShrink: 0 }}>{lang === "ru" ? "Иконки" : "Icons"}</span>
+            <button onClick={() => setShowIcons((v) => !v)} style={{ padding: "9px 14px", minHeight: 36, borderRadius: 8, border: showIcons ? "2px solid #EAB308" : "1px solid #333", background: showIcons ? "#EAB308" : "transparent", color: showIcons ? "#000" : "#fff", cursor: "pointer", fontSize: 12, fontWeight: 600 }} className="tb-btn">
+              {showIcons ? (lang === "ru" ? "Показаны" : "Shown") : (lang === "ru" ? "Скрыты" : "Hidden")}
+            </button>
+            <label title={lang === "ru" ? "Загрузить картинки в библиотеку" : "Upload images to library"} style={{ padding: "9px 14px", minHeight: 36, display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 8, border: "1px solid #333", background: "transparent", color: "#fff", cursor: "pointer", fontSize: 12, fontWeight: 500 }} className="tb-btn">
+              {lang === "ru" ? "Загрузить ↑" : "Upload ↑"}
+              <input type="file" accept="image/*" multiple style={{ display: "none" }} onChange={(e) => { uploadToLib(e.target.files); e.currentTarget.value = ""; }} />
+            </label>
+            {iconLib.length > 0 && (
+              <span style={{ fontSize: 11, color: "#666" }}>{lang === "ru" ? "← перетащи нужную в редактор слайда" : "← add from slide editor"}</span>
+            )}
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {iconLib.map((src, k) => (
+                <div key={k} style={{ position: "relative", width: 36, height: 36, borderRadius: 6, border: "1px solid #333", background: "#1a1a1a", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <img src={src} alt="" style={{ maxWidth: 30, maxHeight: 30, objectFit: "contain" }} />
+                  <button onClick={() => setIconLib((prev) => prev.filter((_, j) => j !== k))} title={lang === "ru" ? "Убрать из библиотеки" : "Remove from library"} style={{ position: "absolute", top: -6, right: -6, width: 16, height: 16, borderRadius: "50%", border: "none", background: "#DC2626", color: "#fff", fontSize: 10, lineHeight: "16px", cursor: "pointer", padding: 0 }}>×</button>
+                </div>
               ))}
             </div>
           </div>
@@ -2515,9 +2995,7 @@ export default function CarouselPage() {
           return (
           <div key={i}>
             <div
-              onClick={() => !exporting && exportSlide(i)}
               className="slide-card"
-              title="Click to export this slide"
               style={overridden ? { outline: "2px solid #F59E0B", outlineOffset: 2, borderRadius: 8 } : undefined}
             >
               <SlidePreview
@@ -2526,6 +3004,10 @@ export default function CarouselPage() {
                 index={i}
                 total={SLIDES.length}
                 bgType={slideBg}
+                editable
+                selectedIcon={sel?.s === i ? sel.i : null}
+                onSelectIcon={(ic) => setSel(ic == null ? null : { s: i, i: ic })}
+                onIconsChange={(icons) => setSlideIcons(i, icons)}
               />
             </div>
             <div
@@ -2533,11 +3015,34 @@ export default function CarouselPage() {
                 fontSize: 12,
                 color: "#888",
                 marginTop: 8,
-                textAlign: "center",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 10,
                 fontVariantNumeric: "tabular-nums",
               }}
             >
-              {i + 1}/{SLIDES.length} — {slide.type}
+              <span>{i + 1}/{SLIDES.length} — {slide.type}</span>
+              <button
+                type="button"
+                onClick={() => !exporting && exportSlide(i)}
+                disabled={exporting}
+                title={lang === "ru" ? "Скачать этот слайд в PNG" : "Download this slide as PNG"}
+                className="tb-btn"
+                style={{
+                  padding: "4px 12px",
+                  borderRadius: 6,
+                  border: "1px solid #22C55E",
+                  background: "transparent",
+                  color: "#22C55E",
+                  cursor: exporting ? "not-allowed" : "pointer",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  letterSpacing: "0.04em",
+                }}
+              >
+                {lang === "ru" ? "↓ PNG" : "↓ PNG"}
+              </button>
             </div>
             {slide.type === "hook" && (
               <div style={{ display: "flex", justifyContent: "center", marginTop: 6 }}>
@@ -2569,6 +3074,7 @@ export default function CarouselPage() {
               slide={slide}
               onChange={(patch) => updateSlide(i, patch)}
               lang={lang}
+              iconLib={iconLib}
             />
           </div>
           );
@@ -2616,6 +3122,7 @@ export default function CarouselPage() {
         {t.footer(canvasW, canvasH, SLIDES.length)}
       </div>
     </div>
+     </ShowIconsContext.Provider>
     </CanvasSizeContext.Provider>
   );
 }

@@ -1,0 +1,13 @@
+{
+  "text": "Мой AI не ждёт задач.\nОн ставит их себе сам.",
+  "highlight": "сам",
+  "highlightStyle": "default",
+  "fontId": "mono",
+  "surfaceId": "dark",
+  "accentId": "yellow",
+  "bgType": "grid",
+  "formatId": "threads-4x5",
+  "index": 0,
+  "total": 9,
+  "motion": "courier"
+}

@@ -2,71 +2,75 @@ import type { SlideData, BgType, FormatId, FontId, SurfaceId, AccentId, PurposeI
 
 export const SLIDES: SlideData[] = [
   {
-    type: "hook",
-    text: "Я веду фронтенд-команды\nи чиню то, что их тормозит",
-    highlight: "чиню",
+    "type": "hook",
+    "text": "Мой AI не ждёт задач.\nОн ставит их себе сам.",
+    "highlight": "сам"
   },
   {
-    type: "image",
-    badge: "КТО",
-    title: "Эмиль Латыпов",
-    imageSrc: "/images/avatar.jpg",
-    imageCaption: "Frontend Tech Lead в FitStars · 8+ лет в сложном вебе",
-    imageLayout: "background",
-  },
-  {
-    type: "stats",
-    title: "В цифрах",
-    stats: [
-      { value: "8+", label: "лет в вебе" },
-      { value: "7", label: "инженеров в команде" },
-      { value: "3", label: "веб · SmartTV · SberBox" },
+    "type": "comparison",
+    "leftLabel": "Обычно",
+    "leftItems": [
+      "Ты пишешь задачу",
+      "AI выполняет"
     ],
+    "rightLabel": "У меня",
+    "rightItems": [
+      "AI сам находит задачу",
+      "AI сам её ставит"
+    ]
   },
   {
-    type: "body",
-    badge: "01",
-    title: "Кодовая база, в которую я прихожу",
-    text: "Легаси-стек, растущий техдолг, релизы, которые занимают больше времени, чем должны.",
-    highlight: "техдолг",
+    "type": "body",
+    "badge": "01",
+    "title": "Аналитик",
+    "text": "Каждый вечер агент смотрит на цифры продукта, сам находит, что улучшить, и ставит задачу инженеру.",
+    "highlight": "сам находит"
   },
   {
-    type: "list",
-    badge: "02",
-    title: "Что я делаю",
-    items: [
-      "Мигрирую легаси на Vue 3 / Nuxt / TS — не останавливая продукт",
-      "Проектирую системы, которые команда расширяет без страха",
-      "Уменьшаю бандлы, чиню Core Web Vitals, делаю CI/CD скучным",
-      "Выстраиваю культуру ревью, убивающую баги до прода",
-      "Внедряю AI там, где он реально экономит часы",
-    ],
+    "type": "body",
+    "badge": "02",
+    "title": "Инженер",
+    "text": "Берёт задачу, заходит в код проекта, пишет правку и открывает pull request.",
+    "highlight": "pull request"
   },
   {
-    type: "comparison",
-    title: "Было / стало",
-    leftLabel: "Было",
-    leftItems: ["Медленные, рискованные релизы", "Растущий техдолг", "Страх рефакторить"],
-    rightLabel: "Стало",
-    rightItems: ["Скучный CI/CD", "Масштабируемая архитектура", "Релизы без страха"],
+    "type": "body",
+    "badge": "03",
+    "title": "Pull request по-простому",
+    "text": "Предложение изменить код: «вот что меняю, гляньте». Боевой код при этом не трогается.",
+    "highlight": "не трогается"
   },
   {
-    type: "body",
-    badge: "03",
-    title: "Мой стек",
-    text: "Vue 3, Vue 2, Nuxt 3, Nuxt 2, TypeScript — для нагруженных консьюмерских продуктов.",
-    highlight: "TypeScript",
+    "type": "body",
+    "title": "Всегда черновиком",
+    "text": "Помечено «ещё не вливать», ждёт моего ревью. Захочу — влью, нет — закрою. Контроль остаётся за мной.",
+    "highlight": "за мной"
   },
   {
-    type: "cta",
-    text: "Открыт к ролям Senior / Tech Lead / Staff / AI-фронтенд. Удалёнка, EMEA-часы.",
-    handle: "rrotatew@gmail.com",
+    "type": "process",
+    "title": "Связка",
+    "steps": [
+      { "title": "Аналитик нашёл, что улучшить" },
+      { "title": "Инженер написал правку" },
+      { "title": "Мне прилетел pull request на одобрение" }
+    ]
   },
+  {
+    "type": "quote",
+    "text": "Просыпаюсь —\nа работа уже сделана",
+    "author": "Emil Latypov",
+    "role": "июнь 2026"
+  },
+  {
+    "type": "cta",
+    "text": "Дальше покажу, как этот агент-инженер устроен внутри.",
+    "handle": "@bingleri"
+  }
 ];
 
 export const DEFAULT_FONT: FontId = "mono";
 export const DEFAULT_SURFACE: SurfaceId = "dark";
-export const DEFAULT_ACCENT: AccentId = "teal";
+export const DEFAULT_ACCENT: AccentId = "yellow";
 export const DEFAULT_PURPOSE: PurposeId = "carousel";
 export const DEFAULT_BG: BgType = "grid";
 export const DEFAULT_FORMAT: FormatId = "threads-4x5";
